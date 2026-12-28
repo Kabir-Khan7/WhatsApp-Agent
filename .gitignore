@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local secrets and runtime data
+.env
+data/
+waha_sessions/
+*.db
+
+# Local secrets and runtime data
+.env
+data/
+waha_sessions/
+*.db

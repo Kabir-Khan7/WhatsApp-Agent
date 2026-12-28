@@ -1,0 +1,32 @@
+[project]
+name = "mis-whatsapp-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { email = "kabirkhurshid.official@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "alembic>=1.20.1",
+    "fastapi>=0.168.4",
+    "google-genai>=3.12.0",
+    "greenlet>=3.5.6",
+    "httpx>=0.29.0",
+    "langchain-core>=1.9.7",
+    "langchain-google-genai>=4.6.1",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.scripts]
+mis-whatsapp-agent = "mis_whatsapp_agent:main"
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14.0"]
+build-backend = "uv_build"
+[tool.uv]
+package = false
+
