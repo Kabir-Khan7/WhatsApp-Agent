@@ -17,7 +17,10 @@ dependencies = [
     "langchain-core>=1.9.7",
     "langchain-google-genai>=4.6.1",
     "pydantic-settings>=2.16.4",
+    "pyodbc>=5.5.0",
+    "qdrant-client>=1.21.0",
     "sqlalchemy>=2.1.10",
+    "sqlglot>=30.41.0",
     "uvicorn[standard]>=0.58.0",
 ]
 

@@ -46,6 +46,19 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     ollama_base_url: str = "http://localhost:11434"
 
+    mssql_server: str = "10.0.0.45"
+    mssql_port: int = 1433
+    mssql_database: str = "MobilelinkDB"
+    mssql_user: str = "Kabir"
+    mssql_password: str = "Khurshid@123"
+    mssql_driver: str = "ODBC Driver 18 for SQL Server"
+    mssql_encrypt: str = "yes"
+    mssql_trust_server_cert: str = "yes"
+    mssql_readonly_intent: str = "no"
+    mssql_query_timeout_seconds: int = 8
+
+    qdrant_url: str = "http://localhost:6333"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
