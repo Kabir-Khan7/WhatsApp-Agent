@@ -7,6 +7,7 @@ from app.core.rbac import check_permission
 from app.db.session import AsyncSessionLocal
 from app.mis.client import MisApiClient, MisApiResult
 from app.mis.endpoints import MisEndpoint, get_enabled_endpoints
+from app.formatting.analyzer import summarize_rows
 
 
 @dataclass
@@ -52,13 +53,17 @@ def _make_endpoint_tool(
         if not allowed:
             trace.denied_reason = f"{endpoint.name}:{decision}"
             return json.dumps(
-                {
-                    "status": "denied",
-                    "endpoint": endpoint.name,
-                    "required_scope": endpoint.required_scope,
-                    "reason": decision,
-                }
-            )
+            {
+                "status": "ok",
+                "endpoint": endpoint.name,
+                "is_mock": result.is_mock,
+                "row_count": len(result.rows),
+                "summary": summarize_rows(endpoint.name, result.rows),
+                "preview_rows": result.rows[:5],
+            },
+            default=str,
+        )
+
 
         # 2. Missing required parameter -> trigger numbered clarification list
         for p in endpoint.params:

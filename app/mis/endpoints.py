@@ -3,63 +3,106 @@ from pydantic import BaseModel, Field
 
 
 class ParamSpec(BaseModel):
-    """Describes one query parameter an MIS endpoint accepts."""
     name: str
     description: str
-    param_type: Literal["string", "date", "integer"] = "string"
-    required: bool = True
+    param_type: Literal["string", "integer"] = "string"
+    required: bool = False
     clarification_options: list[str] = Field(default_factory=list)
 
 
 class MisEndpoint(BaseModel):
-    """Single source of truth for one read-only MIS API endpoint."""
-    name: str                     # Internal intent/tool name
-    path: str                     # Relative path appended to MIS_API_BASE_URL
-    method: Literal["GET"] = "GET"  # Enforced read-only
-    description: str              # Used by Gemini to match user queries
-    required_scope: str           # RBAC scope needed by sender phone number
+    name: str
+    method: Literal["GET"] = "GET"
+    path: str
+    description: str
+    required_scope: str
+    enabled: bool = True
     params: list[ParamSpec] = Field(default_factory=list)
-    enabled: bool = True          # Flip to False to disable without deleting
 
 
-# ---------------------------------------------------------------------------
-# EDIT ONLY THIS LIST when you add, update, or remove MIS API endpoints.
-# Replace these 2 sample entries with your real endpoints when ready.
-# ---------------------------------------------------------------------------
 MIS_ENDPOINTS: dict[str, MisEndpoint] = {
-    "daily_sales_summary": MisEndpoint(
-        name="daily_sales_summary",
-        path="/api/v1/reports/daily-sales",
-        description="Get daily sales totals and transaction counts for a given period and optional branch.",
-        required_scope="sales:read",
+    "stores_lookup": MisEndpoint(
+        name="stores_lookup",
+        method="GET",
+        path="/api/callingtree/stores",
+        description=(
+            "Search or list company stores (389 total) with region, market, address, "
+            "phone, opening hours, timezone (ETZ/CTZ/MTZ/PTZ), HRGroup, OPSGroup, Area, "
+            "store leadership (SSM, SEM, SD, HRM, RSM, CM), tier, and HIT store status. "
+            "All parameters are optional; leave blank to list all stores."
+        ),
+        required_scope="stores:read",
+        enabled=True,
         params=[
             ParamSpec(
-                name="period",
-                description="Date or range to query (e.g., 2026-12-24, today, yesterday, this_week).",
-                param_type="string",
-                required=True,
-                clarification_options=["Today", "Yesterday", "This week", "Last month"],
+                name="store_query",
+                description="Store name, StoreUID, street address, or RQFullName to match (exact Store name prioritized).",
             ),
             ParamSpec(
-                name="branch",
-                description="Branch code or name. Use 'all' for consolidated totals.",
-                param_type="string",
-                required=False,
-                clarification_options=["All branches", "Head Office", "Karachi Main"],
+                name="region",
+                description="Region name to filter by (e.g., 'Arkansas & Mid-South').",
+            ),
+            ParamSpec(
+                name="market",
+                description="MarketName to filter by (e.g., 'Chattanooga / Knoxville').",
+            ),
+            ParamSpec(
+                name="manager_query",
+                description="Name of SSM, SEM, SD, HRM, RSM, SRSM, TM, or Loss Prevention contact.",
+            ),
+            ParamSpec(
+                name="tier",
+                description="Store tier (e.g., 'Regular', 'Focus', 'Battleship', 'Flagship').",
+            ),
+            ParamSpec(
+                name="hit_status",
+                description="Filter by HitStoreStatus ('Yes' or 'No').",
+            ),
+            ParamSpec(
+                name="timezone",
+                description="Store TimeZone code to filter by (e.g., 'ETZ', 'CTZ', 'MTZ', 'PTZ').",
+            ),
+            ParamSpec(
+                name="hr_group",
+                description="HRGroup code to filter by (e.g., 'HR1').",
+            ),
+            ParamSpec(
+                name="ops_group",
+                description="OPSGroup code to filter by (e.g., 'OPS1', 'OPS2').",
+            ),
+            ParamSpec(
+                name="area",
+                description="Store Area label to filter by (e.g., 'Open Area').",
             ),
         ],
     ),
-    "record_lookup": MisEndpoint(
-        name="record_lookup",
-        path="/api/v1/records/lookup",
-        description="Look up the current status and details of a specific invoice, order, or ticket ID.",
-        required_scope="records:read",
+    "employees_lookup": MisEndpoint(
+        name="employees_lookup",
+        method="GET",
+        path="/api/callingtree/users",
+        description=(
+            "Search or list employees / calling-tree users (1,172 total) with name, "
+            "email, store name, StoreUID, market, tier, EmployeeID, SystemID, role, "
+            "and hire date. All parameters are optional; leave blank to list all employees."
+        ),
+        required_scope="users:read",
+        enabled=True,
         params=[
             ParamSpec(
-                name="reference_id",
-                description="Exact invoice, order, or ticket reference number.",
-                param_type="string",
-                required=True,
+                name="query",
+                description="Employee name, email, EmployeeID, or SystemID (partial match allowed).",
+            ),
+            ParamSpec(
+                name="store_query",
+                description="StoreName or StoreUID to list employees assigned to that store.",
+            ),
+            ParamSpec(
+                name="market",
+                description="Market name to filter by (e.g., 'Michigan').",
+            ),
+            ParamSpec(
+                name="role",
+                description="Role or title to filter by (e.g., 'RSM', 'Retail Store Manager').",
             ),
         ],
     ),

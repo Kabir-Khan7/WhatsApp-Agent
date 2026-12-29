@@ -21,7 +21,8 @@ rate_limiter = SlidingWindowRateLimiter(
 )
 waha_client = WahaClient()
 pipeline = QueryPipeline()
-
+# Per-group trigger mode: "mention" (default) or "all" (every text message)
+group_modes: dict[str, str] = {}
 
 async def _send_safe_reply(group_id: str, text: str, reply_to: str) -> None:
     try:
@@ -106,36 +107,78 @@ async def receive_waha_webhook(
             logger.info("gate=False reason=duplicate_db id=%s", message_id)
             return {"status": "duplicate"}
 
-    # 2. Allow bare numeric reply (e.g. "3") if sender has an active clarification
+    # 2. Check current group trigger mode & admin switch commands
+    current_mode = group_modes.get(group_id, "mention")
     is_followup_choice = False
+    result = evaluate_message(
+        event=event,
+        data=data,
+        allowed_group_id=cfg.allowed_group_id,
+        bot_mention_id=cfg.bot_mention_id,
+        dedup=fast_dedup,
+    )
+
+    if result.accepted:
+        cmd_lower = result.clean_text.strip().lower()
+        if cmd_lower in {"/mode all", "/mode on", "activate"}:
+            group_modes[group_id] = "all"
+            background_tasks.add_task(
+                _send_safe_reply,
+                group_id,
+                "Active mode ON — I'll now respond to every text message in this group (no @mention needed). Send `@bot /mode mention` to switch back.",
+                message_id,
+            )
+            return {"status": "mode_all"}
+        if cmd_lower in {"/mode mention", "/mode off", "sleep"}:
+            group_modes[group_id] = "mention"
+            background_tasks.add_task(
+                _send_safe_reply,
+                group_id,
+                "Mention-only mode ON — tag me whenever you need me.",
+                message_id,
+            )
+            return {"status": "mode_mention"}
+        if cmd_lower == "/mode status":
+            background_tasks.add_task(
+                _send_safe_reply,
+                group_id,
+                f"Current mode: *{current_mode}*",
+                message_id,
+            )
+            return {"status": "mode_status"}
+
+    # Allow bare numeric clarification replies OR any text message when mode == "all"
     if (
-        event == "message"
+        not result.accepted
+        and result.reason == "not_mentioned"
+        and event == "message"
         and not data.get("fromMe")
         and group_id == cfg.allowed_group_id
-        and raw_text.isdigit()
         and not data.get("hasMedia")
+        and raw_text
     ):
-        pending = await _find_active_clarification(group_id, sender_id)
-        if pending:
+        if raw_text.isdigit() and await _find_active_clarification(group_id, sender_id):
             is_followup_choice = True
-
-    if is_followup_choice:
-        clean_text = raw_text
-        accepted = True
-        reason = "clarification_reply"
-        reply_notice = None
+            clean_text = raw_text
+            accepted = True
+            reason = "clarification_reply"
+            reply_notice = None
+        elif current_mode == "all":
+            clean_text = raw_text
+            accepted = True
+            reason = "accepted_mode_all"
+            reply_notice = None
+        else:
+            accepted = False
+            reason = result.reason
+            reply_notice = result.reply_notice
+            clean_text = result.clean_text
     else:
-        result = evaluate_message(
-            event=event,
-            data=data,
-            allowed_group_id=cfg.allowed_group_id,
-            bot_mention_id=cfg.bot_mention_id,
-            dedup=fast_dedup,
-        )
         accepted = result.accepted
         reason = result.reason
         reply_notice = result.reply_notice
         clean_text = result.clean_text
+
 
     # 3. Rate limit accepted queries
     if accepted:

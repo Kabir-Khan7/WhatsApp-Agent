@@ -33,10 +33,18 @@ class Settings(BaseSettings):
     # MIS API (strict read-only)
     mis_api_base_url: str = ""
     mis_api_read_key: str = ""
+    MIS_API_USER_ID: str = ""
+    MIS_API_PASSWORD: str = ""
+    MIS_API_TOKEN_PATH: str = "/api/token/generate"
 
     # Gemini API
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    llm_provider: str = "gemini"
+    llm_model: str = ""
+    llm_api_key: str = ""
+    llm_base_url: str = ""
+    ollama_base_url: str = "http://localhost:11434"
 
     model_config = SettingsConfigDict(
         env_file=".env",
