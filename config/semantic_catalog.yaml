@@ -1,0 +1,343 @@
+version: 1
+database: MobilelinkDB
+blocked_objects:
+  - dbo.Users
+  - dbo.DeletedUsers
+  - dbo.DeletedProfiles
+  - dbo.ApiTokens
+  - dbo.CreditCardInfo
+  - dbo.EmaintAuthentication
+  - dbo.DU_UtilitiesVendors
+  - dbo.JustinFerugsonTblBkp
+
+objects:
+  # --- STORES / ORG HIERARCHY ---
+  - object: dbo.Stores
+    object_type: table
+    domain: stores
+    min_role: viewer
+    row_count: 731
+    description: Master store directory with store name, StoreUID, MarketID, TierID, active/deleted flags, and Cricket market IDs.
+    key_columns: [StoreID, Store, RQFullName, StoreUID, MarketID, TierID, IsActive, IsDeleted, LastUpdatedOn, CricMarketID, CricsubmktID]
+    notes: Filter IsActive = 1 AND IsDeleted = 0 for active stores. Join dbo.Markets on MarketID and dbo.Regions via Markets.RegionID.
+
+  - object: dbo.Markets
+    object_type: table
+    domain: stores
+    min_role: viewer
+    row_count: 197
+    description: Master list of markets mapping MarketID to Market name, MarketCode, RegionID, and test-market flag.
+    key_columns: [MarketID, Market, MarketCode, RegionID, MarketName, IsActive, IsDeleted, IsTestMarket]
+    notes: Filter IsActive = 1 AND IsDeleted = 0 AND ISNULL(IsTestMarket, 0) = 0 for production markets.
+
+  - object: dbo.Regions
+    object_type: table
+    domain: stores
+    min_role: viewer
+    row_count: 72
+    description: Master list of regions mapping RegionID to Region name and AreaID.
+    key_columns: [RegionID, Region, AreaID, IsActive, IsDeleted]
+    notes: Filter IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.TimeZone
+    object_type: table
+    domain: stores
+    min_role: viewer
+    row_count: 5
+    description: Lookup table of store time zones (ETZ, CTZ, MTZ, PTZ, etc.).
+    key_columns: [TimeZoneID, TimeZone, IsActive, IsDeleted]
+    notes: Small reference table.
+
+  - object: dbo.vw_SSV2_Stores
+    object_type: view
+    domain: stores
+    min_role: viewer
+    row_count: 0
+    description: Pre-joined view of stores with StoreName, StoreUID, MarketID, Market, TierID, TierDesc, and IsActive status.
+    key_columns: [StoreID, StoreName, StoreUID, MarketID, Market, TierID, TierDesc, IsActive]
+    notes: Preferred clean view when you need store + market + tier together without manual joins.
+
+  # --- USERS / HR / ROLES ---
+  - object: dbo.VW_UserProfile
+    object_type: view
+    domain: users_hr
+    min_role: viewer
+    row_count: 0
+    description: Safe pre-joined employee and user profile view showing UserID, UserName, Role, RoleDesc, Store, StoreUID, Market, MarketCode, Region, and Area. No passwords.
+    key_columns: [UserID, UserName, RoleID, Role, RoleDesc, StoreID, Store, StoreUID, MarketID, Market, MarketCode, RegionID, Region, AreaID, Area]
+    notes: Preferred source for employee/staff/org-hierarchy lookups. Never query dbo.Users.
+
+  - object: dbo.GetTMSDBYTMIDVIEW
+    object_type: view
+    domain: users_hr
+    min_role: viewer
+    row_count: 0
+    description: View mapping territory managers and sales directors (TM/SD) with UserName, Designation, DesID, and MarketID.
+    key_columns: [ID, UserName, Designation, DesID, MarketID]
+    notes: Use to find TM/SD assigned to a market.
+
+  - object: dbo.Roles
+    object_type: table
+    domain: users_hr
+    min_role: viewer
+    row_count: 82786
+    description: Role definitions and reporting hierarchy linking RoleID, Role, RoleDesc, StoreID, DesID, and ParentRoleID.
+    key_columns: [RoleID, Role, RoleDesc, StoreID, DesID, RHID, ParentRoleID, IsActive, IsDeleted]
+    notes: Filter IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.RoleAssignments
+    object_type: table
+    domain: users_hr
+    min_role: viewer
+    row_count: 578559
+    description: Maps UserID to RoleID assignments with IsAuthority and active/deleted flags.
+    key_columns: [AssignmentID, UserID, RoleID, IsActive, IsDeleted, IsAuthority, LastUpdatedOn]
+    notes: Filter IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.EmpAttendance
+    object_type: table
+    domain: users_hr
+    min_role: lead
+    row_count: 527542
+    description: Employee punch-in/out attendance records including TypeDateTime, Status, IsMisPunch, DeviceTimeIsValid, and IsLocationchange.
+    key_columns: [RecID, ProfileID, TypeID, Status, TypeDateTime, IsActive, IsDeleted, IsMisPunch, DeviceTime, DeviceTimeIsValid, IsLocationchange]
+    notes: Always apply a date filter on TypeDateTime to avoid full-table scans.
+
+  # --- HOURS / SCHEDULES / OVERTIME ---
+  - object: dbo.StoreActualHours
+    object_type: table
+    domain: hours
+    min_role: viewer
+    row_count: 2989855
+    description: Actual worked employee hours per store and pay period including Regular, OT, Other, and MissedPunches.
+    key_columns: [RecID, BudgetCalendarID, StoreID, EmpID, Regular, OT, Other, PayPeriod, IsActive, IsDeleted, MissedPunches]
+    notes: Always filter by StoreID, EmpID, or PayPeriod and IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.StoreBudgetHours
+    object_type: table
+    domain: hours
+    min_role: viewer
+    row_count: 166208
+    description: Budgeted labor hours allocated per store and budget calendar period.
+    key_columns: [RecID, BudgetCalendarID, StoreID, BudgetHr, IsActive, IsDeleted, LastUpdatedOn]
+    notes: Filter IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.StoreScheduleHours
+    object_type: table
+    domain: hours
+    min_role: viewer
+    row_count: 1720867
+    description: Scheduled employee hours per store and pay period.
+    key_columns: [RecID, BudgetCalendarID, StoreID, EmpID, ScheduleHrs, PayPeriod, IsActive, IsDeleted]
+    notes: Filter by StoreID, EmpID, or PayPeriod and IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.TimeCorrection
+    object_type: table
+    domain: hours
+    min_role: lead
+    row_count: 101232
+    description: Employee time-correction requests with CheckIn, CheckOut, BreakIn, BreakOut, TotalHours, Reason, Date, StatusID, and reviewer comments.
+    key_columns: [RecID, UserID, EmpID, Nature, CheckIn, CheckOut, BreakIn, BreakOut, TotalHours, Reason, Date, StatusID, StoreID, Comment, TMComments, TCComments, HRCOComments]
+    notes: Always filter by Date or StoreID/EmpID.
+
+  - object: dbo.OverTimeRequestNew
+    object_type: table
+    domain: hours
+    min_role: lead
+    row_count: 15124
+    description: Overtime requests with StartDate, EndDate, StartTime, EndTime, TotalHours, WeeklyBudgetHours, and Reason.
+    key_columns: [RecID, ProfileID, EmpID, StartDate, EndDate, StartTime, EndTime, TotalHours, WeeklyBudgetHours, Reason, IsActive, IsDeleted]
+    notes: Filter IsActive = 1 AND IsDeleted = 0.
+
+  # --- SALES / GP / PDR / VRR / KPI / COMMISSIONS ---
+  - object: dbo.GPStatus
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 38205
+    description: Current Gross Profit (GP) status snapshot per employee, store, market, region, area, and leadership hierarchy (VP, AVP, SSM, SSD, SD, TM).
+    key_columns: [RecID, "RQ4 Full Name", UID, StoreID, Area, Region, Market, Location, VP, AVP, SSM, SSD, SD, TM, EmpID, EmpName, EmpDes, EmpDesID]
+    notes: Use brackets for columns with spaces like [RQ4 Full Name]. Prefer this over dbo.GPStatusLog or dated backups.
+
+  - object: dbo.KPIAdvocatebyLocation
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 6820
+    description: Current KPI scorecard per sales advocate and store location including single-line/multiline/BYOD/total activations, net adds, NPS, WTR, OSR, EOB, and Protect attach rate.
+    key_columns: [RecID, "Sales Code", Location, "Advocate Name", "Global ID", "Single-Line Activations", "Multiline Activations", "BYOD Activations", "Total Activations", "Net Adds", "NPS Comments", "NPS Perfect Scores", WTR, OSR, EOB, "Protect Attach Rate", "Protect Feature Adds", "Protect Opportunities"]
+    notes: Bracket-quote column names with spaces or hyphens.
+
+  - object: dbo.KPIReportEmpWise
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 5137
+    description: Employee-wise KPI report with full org hierarchy (Area, Region, Market, TierDesc, Location, VP, AVP, SSM, SSD, SD, TM, SRSM).
+    key_columns: [RecID, "RQ4 Full Name", UID, StoreID, Area, Region, MarketID, Market, TierID, TierDesc, Location, VP, AVP, SSM, SSD, SD, TM, SRSM]
+    notes: Bracket-quote columns with spaces.
+
+  - object: dbo.PDR
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 20241
+    description: Current Product Detail Report (PDR) sales transactions by invoice, employee, SKU, contract, quantity, unit cost, and total cost.
+    key_columns: [RecID, "Invoice #", "Invoiced By", "Invoiced At", "Sold By", "Tendered By", "Sold On", Customer, "Product SKU", "Tracking #", "Sold As Used", "Contract #", "Product Name", Refund, Quantity, "Unit Cost", "Total Cost"]
+    notes: Always bracket-quote columns with spaces or #.
+
+  - object: dbo.MTDPDR
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 216905
+    description: Month-to-date Product Detail Report (MTD PDR) sales transactions with invoice, store, SKU, refund, quantity, and cost details.
+    key_columns: [RecID, "Invoice #", "Invoiced By", "Invoiced At", "Sold By", "Sold On", "Product SKU", "Product Name", Refund, Quantity, "Unit Cost", "Total Cost"]
+    notes: Use for MTD sales/unit questions; bracket-quote columns with spaces or #.
+
+  - object: dbo.YTDPDR
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: lead
+    row_count: 671291
+    description: Year-to-date Product Detail Report (YTD PDR) sales transactions.
+    key_columns: [RecID, "Invoice #", "Invoiced By", "Invoiced At", "Sold By", "Sold On", "Product SKU", "Product Name", Refund, Quantity, "Unit Cost", "Total Cost"]
+    notes: Always filter by [Sold On] date range, store, or SKU to stay inside the 8s timeout.
+
+  - object: dbo.VRR
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 4987
+    description: Current Vendor Rebate Report (VRR) showing invoice, SKU, quantity, unit rebate, partial chargeback, total rebate, collected, balance, tax, and carrier price.
+    key_columns: [RecID, "Invoice #", "Tracking #", Qty, "Product SKU", "Product Name", "Unit Rebate", "Partial CB", "Total Rebate", Collected, Balance, "Tax Amount", "Carrier Price"]
+    notes: Bracket-quote columns with spaces or #.
+
+  - object: dbo.MTDVRR
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: viewer
+    row_count: 39896
+    description: Month-to-date Vendor Rebate Report (MTD VRR) for rebate, chargeback, collected, and balance questions.
+    key_columns: [RecID, "Invoice #", "Tracking #", Qty, "Product SKU", "Product Name", "Unit Rebate", "Partial CB", "Total Rebate", Collected, Balance, "Tax Amount", "Carrier Price"]
+    notes: Bracket-quote columns with spaces or #.
+
+  - object: dbo.CommissionReportData
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: lead
+    row_count: 90234
+    description: Employee commission report data by UserID, ReportID, AttributeID, Achieved, Commission, and RepTime.
+    key_columns: [RecID, UserID, ReportID, AttributeID, Data, Achieved, Commission, IsActive, IsDeleted, RepTime, ReptimeFrom]
+    notes: Filter IsActive = 1 AND IsDeleted = 0. Restricted to lead/admin roles.
+
+  - object: dbo.PersonalCommissions
+    object_type: table
+    domain: sales_gp_kpi
+    min_role: lead
+    row_count: 150274
+    description: Individual commission entries by UserID, ReportID, AttributeID, Achieved, Commission, RepTime, and Inputdate.
+    key_columns: [RecID, UserID, ReportID, AttributeID, Data, Achieved, Commission, IsActive, IsDeleted, RepTime, ReptimeFrom, Inputdate]
+    notes: Filter IsActive = 1 AND IsDeleted = 0. Restricted to lead/admin roles.
+
+  # --- INVENTORY / ACCESSORIES / PRICING ---
+  - object: dbo.DU_InventoryListing
+    object_type: table
+    domain: inventory
+    min_role: viewer
+    row_count: 245736
+    description: Current store inventory listing with UID, Store, Location, SKU, Product Name, IMEI1, IMEI2, ICCID, Serial Type, Quantity, Catalog Cost, and AR Cost.
+    key_columns: [RecID, Isactive, IsDeleted, RepTime, UID, Store, Location, SKU, "Product Name", IMEI1, IMEI2, ICCID, "Serial Type", Quantity, "Catalog Cost", "AR Cost"]
+    notes: Filter Isactive = 1 AND IsDeleted = 0. Bracket-quote columns with spaces.
+
+  - object: dbo.AccessoryCount
+    object_type: table
+    domain: inventory
+    min_role: viewer
+    row_count: 238222
+    description: Store accessory physical inventory count sheets with Market, Location, UID, ProductSKU, BarCode, ProductName, Count, InStock, Variance, VarianceType, Status, Units, and Total.
+    key_columns: [ID, CountSheet, Market, Location, UID, Weeks, ProductSKU, BarCode, ProductName, Count, InStock, Variance, VarianceType, Comments, Status, Units, Total]
+    notes: Prefer this live table over dbo.AccessoryCountLog (8M rows).
+
+  - object: dbo.InvOrderDetail
+    object_type: table
+    domain: inventory
+    min_role: viewer
+    row_count: 232013
+    description: Inventory order line details showing InStock, RequestQty, ApprovedRequestQty, Comments, ItemStatusId, exitstock, and trackingdetail.
+    key_columns: [OrderDetailId, ProfileId, InStock, RequestQty, ApprovedRequestQty, Comments, ItemStatusId, IsActive, IsDeleted, exitstock, trackingdetail]
+    notes: Filter IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.ProductPricing
+    object_type: table
+    domain: inventory
+    min_role: viewer
+    row_count: 5553
+    description: Current product SKU pricing lookup with AR_Cost and Selling_Price.
+    key_columns: [RowLabels, SKU, AR_Cost, Selling_Price]
+    notes: Fast small lookup table.
+
+  # --- BILLING / UTILITIES ---
+  - object: dbo.UtilitiesBillingLog
+    object_type: table
+    domain: billing_pay
+    min_role: viewer
+    row_count: 71975
+    description: Store utility billing records including StoreUID, Utility, Responsibility, Vendor Code, Extracting/Generation/Due Dates, Current Due Amount, Total Current Bill Amount, Usage, and Rate.
+    key_columns: [RecID, Isactive, IsDeleted, RepTime, StoreUID, Utility, Responsibility, "Vendor Code", "Extracting Date", "Generation Date", "Due Date", "Current Due Amount", "Total Current Bill Amount", "Current Usage", "Current Rate"]
+    notes: Filter Isactive = 1 AND IsDeleted = 0. Bracket-quote columns with spaces.
+
+  # --- SUPPORT / HELPDESK / COMPLAINTS / SSV2 ---
+  - object: dbo.vw_SSV2_Requests
+    object_type: view
+    domain: support_req
+    min_role: viewer
+    row_count: 0
+    description: Store Support V2 (SSV2) requests/tickets with ProfileID, ticket Token number, DomainID, ActualDomain, StoreID, RequesterUserID, StatusID, StatusComment, SubmittedDate, and LastStatusDate.
+    key_columns: [ProfileID, Token, DomainID, ActualDomain, StoreID, RequesterUserID, StatusID, StatusComment, SubmittedDate, LastStatusDate]
+    notes: Token here is a support ticket number (not an auth secret). Join vw_SSV2_Statuses and vw_SSV2_Stores.
+
+  - object: dbo.vw_SSV2_RequestLines
+    object_type: view
+    domain: support_req
+    min_role: viewer
+    row_count: 0
+    description: Line items inside SSV2 requests with ProfileID, CatID, SubCatID, RequiredQty, and IsLineRejected.
+    key_columns: [ProfileID, CatID, SubCatID, RequiredQty, IsLineRejected]
+    notes: Join dbo.vw_SSV2_Requests on ProfileID and dbo.vw_SSV2_SubCategories on SubCatID.
+
+  - object: dbo.vw_SSV2_Statuses
+    object_type: view
+    domain: support_req
+    min_role: viewer
+    row_count: 0
+    description: Lookup view for SSV2 request status names and active flags.
+    key_columns: [StatusID, StatusName, DomainID, IsActive]
+    notes: Join with vw_SSV2_Requests on StatusID.
+
+  - object: dbo.vw_SSV2_SubCategories
+    object_type: view
+    domain: support_req
+    min_role: viewer
+    row_count: 0
+    description: Lookup view for SSV2 categories and subcategories by DomainID.
+    key_columns: [SubCatID, SubCategory, CatID, Category, DomainID]
+    notes: Join with vw_SSV2_RequestLines on SubCatID.
+
+  - object: dbo.Complaints
+    object_type: table
+    domain: support_req
+    min_role: viewer
+    row_count: 4451
+    description: Customer/store complaint tickets with ticket Token number, TypeID, UserID, MarketID, StoreID, IssueDesc, StatusID, ProcessedBy, and LastUpdatedOn.
+    key_columns: [ID, Token, TypeID, UserID, DesID, OnBehalfID, MarketID, StoreID, IssueDesc, StatusID, DomainID, ProcessedBy, IsActive, IsDeleted, LastUpdatedOn]
+    notes: Token is a complaint ticket number. Filter IsActive = 1 AND IsDeleted = 0.
+
+  - object: dbo.HDRequestProfile
+    object_type: table
+    domain: support_req
+    min_role: viewer
+    row_count: 811686
+    description: Helpdesk ticket header profiles with ticket Token number, UserID, StoreID, DomainID, StatusID, StatusComment, RespondedByID, actualdomain, ismobile, and LastUpdatedOn.
+    key_columns: [RecID, Token, UserID, StoreID, DomainID, StatusID, StatusComment, RespondedByID, IsActive, IsDeleted, LastUpdatedOn, actualdomain, ismobile]
+    notes: Always filter by Token, StoreID, StatusID, or LastUpdatedOn date range.
