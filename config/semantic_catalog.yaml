@@ -178,7 +178,7 @@ objects:
   domain: hours
   min_role: viewer
   row_count: 2989855
-  description: Actual worked employee hours per store and pay period including Regular, OT, Other, and MissedPunches.
+  description: Actual worked store employee hours (Regular, OT, Other, PayPeriod, MissedPunches).
   key_columns:
   - RecID
   - BudgetCalendarID
@@ -188,16 +188,17 @@ objects:
   - OT
   - Other
   - PayPeriod
+  - MissedPunches
   - IsActive
   - IsDeleted
-  - MissedPunches
-  notes: Always filter by StoreID, EmpID, or PayPeriod and IsActive = 1 AND IsDeleted = 0.
+  - LastUpdatedOn
+  notes: Regular, OT, and Other are native float. Join dbo.StoreBudgetHours on StoreID + BudgetCalendarID. Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.StoreBudgetHours
   object_type: table
   domain: hours
   min_role: viewer
   row_count: 166208
-  description: Budgeted labor hours allocated per store and budget calendar period.
+  description: Store budgeted hours by BudgetCalendarID and StoreID (BudgetHr).
   key_columns:
   - RecID
   - BudgetCalendarID
@@ -206,13 +207,13 @@ objects:
   - IsActive
   - IsDeleted
   - LastUpdatedOn
-  notes: Filter IsActive = 1 AND IsDeleted = 0.
+  notes: BudgetHr is native float. Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.StoreScheduleHours
   object_type: table
   domain: hours
   min_role: viewer
   row_count: 1720867
-  description: Scheduled employee hours per store and pay period.
+  description: Store scheduled employee hours by StoreID, EmpID, BudgetCalendarID, and PayPeriod.
   key_columns:
   - RecID
   - BudgetCalendarID
@@ -222,13 +223,14 @@ objects:
   - PayPeriod
   - IsActive
   - IsDeleted
-  notes: Filter by StoreID, EmpID, or PayPeriod and IsActive = 1 AND IsDeleted = 0.
+  - LastUpdatedOn
+  notes: ScheduleHrs is native float. Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.TimeCorrection
   object_type: table
   domain: hours
   min_role: lead
   row_count: 101232
-  description: Employee time-correction requests with CheckIn, CheckOut, BreakIn, BreakOut, TotalHours, Reason, Date, StatusID, and reviewer comments.
+  description: RESTRICTED (lead/admin) time correction/punch edit requests (CheckIn, CheckOut, TotalHours, Date, StatusID, StoreID, TM/TC/HR comments).
   key_columns:
   - RecID
   - UserID
@@ -236,24 +238,24 @@ objects:
   - Nature
   - CheckIn
   - CheckOut
-  - BreakIn
-  - BreakOut
   - TotalHours
   - Reason
   - Date
   - StatusID
   - StoreID
-  - Comment
-  - TMComments
-  - TCComments
-  - HRCOComments
-  notes: Always filter by Date or StoreID/EmpID.
+  - TMFlag
+  - TCFlag
+  - HRFlag
+  - IsActive
+  - IsDeleted
+  - LastUpdatedOn
+  notes: TotalHours is native float. Date is native date. Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.OverTimeRequestNew
   object_type: table
   domain: hours
   min_role: lead
   row_count: 15124
-  description: Overtime requests with StartDate, EndDate, StartTime, EndTime, TotalHours, WeeklyBudgetHours, and Reason.
+  description: RESTRICTED (lead/admin) employee overtime requests (StartDate, EndDate, TotalHours, WeeklyBudgetHours, Reason).
   key_columns:
   - RecID
   - ProfileID
@@ -267,7 +269,8 @@ objects:
   - Reason
   - IsActive
   - IsDeleted
-  notes: Filter IsActive = 1 AND IsDeleted = 0.
+  - LastUpdatedOn
+  notes: TotalHours is nvarchar (use TRY_CAST). StartDate/EndDate are native date. Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.GPStatus
   object_type: table
   domain: sales_gp_kpi
@@ -639,37 +642,47 @@ objects:
   domain: inventory
   min_role: viewer
   row_count: 245736
-  description: Current store inventory listing with UID, Store, Location, SKU, Product Name, IMEI1, IMEI2, ICCID, Serial Type, Quantity, Catalog Cost, and AR Cost.
+  description: 'Daily store inventory snapshot (27 cols: SKU, Product Name, IMEI1, IMEI2, ICCID, Quantity, Catalog Cost, AR Cost, Total Cost, Inventory Status, Vendor, UPC, Category, For Sale, EOL). Sample SKU: DEMK4131 (Inventory Status=''ON_ORDER'').'
   key_columns:
   - RecID
-  - Isactive
-  - IsDeleted
-  - RepTime
   - UID
   - Store
   - Location
   - SKU
-  - Product Name
+  - '[Product Name]'
   - IMEI1
   - IMEI2
   - ICCID
-  - Serial Type
+  - '[Serial Type]'
   - Quantity
-  - Catalog Cost
-  - AR Cost
-  notes: Filter Isactive = 1 AND IsDeleted = 0. Bracket-quote columns with spaces.
+  - '[Catalog Cost]'
+  - '[AR Cost]'
+  - '[Total Cost]'
+  - '[Inventory Status]'
+  - Vendor
+  - UPC
+  - '[Product Category]'
+  - '[Product Sub Category]'
+  - '[For Sale]'
+  - '[Do Not Order]'
+  - EOL
+  - Isactive
+  - IsDeleted
+  - LastupdatedOn
+  notes: Quantity, [Catalog Cost], [AR Cost], and [Total Cost] are nvarchar — wrap in TRY_CAST([Col] AS DECIMAL(18,2)). IMEI1/IMEI2/ICCID may be literal 'NA'. Filter Isactive = 1 AND IsDeleted = 0.
 - object: dbo.AccessoryCount
   object_type: table
   domain: inventory
   min_role: viewer
   row_count: 238222
-  description: Store accessory physical inventory count sheets with Market, Location, UID, ProductSKU, BarCode, ProductName, Count, InStock, Variance, VarianceType, Status, Units, and Total.
+  description: 'Store accessory physical count & variance sheets (45 cols: CountSheet, Market, Location, UID, ProductSKU, BarCode, Count, InStock, Variance, VarianceType, Status, Units, Total). Sample Status=''RUNNING'', VarianceType=''Variance''.'
   key_columns:
   - ID
   - CountSheet
   - Market
   - Location
   - UID
+  - StoreID
   - Weeks
   - ProductSKU
   - BarCode
@@ -678,11 +691,15 @@ objects:
   - InStock
   - Variance
   - VarianceType
-  - Comments
   - Status
   - Units
   - Total
-  notes: Prefer this live table over dbo.AccessoryCountLog (8M rows).
+  - RemainingStock
+  - QtyAvailable
+  - IsActive
+  - IsDeleted
+  - LastUpdatedOn
+  notes: Count, InStock, Variance, Units, and Total are nvarchar — wrap in TRY_CAST([Col] AS DECIMAL(18,2)). Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.InvOrderDetail
   object_type: table
   domain: inventory
@@ -707,42 +724,49 @@ objects:
   domain: inventory
   min_role: viewer
   row_count: 5553
-  description: Current product SKU pricing lookup with AR_Cost and Selling_Price.
+  description: 'SKU pricing lookup table (4 cols: RowLabels, SKU, AR_Cost, Selling_Price).'
   key_columns:
   - RowLabels
   - SKU
   - AR_Cost
   - Selling_Price
-  notes: Fast small lookup table.
+  notes: Native decimal columns (AR_Cost, Selling_Price). No IsActive/IsDeleted columns.
 - object: dbo.UtilitiesBillingLog
   object_type: table
   domain: billing_pay
   min_role: viewer
   row_count: 71975
-  description: Store utility billing records including StoreUID, Utility, Responsibility, Vendor Code, Extracting/Generation/Due Dates, Current Due Amount, Total Current Bill Amount, Usage, and Rate.
+  description: 'Store utility billing & payment log (48 cols: StoreUID, Utility, Vendor Code, Due Date, Current Due Amount, Total Current Bill Amount, Current Usage, Current Rate, IsAutoPay, PenaltyCharges, PaymentStatus, ApprovalStatus, PaymentAmount, PaymentDate).'
   key_columns:
   - RecID
-  - Isactive
-  - IsDeleted
-  - RepTime
+  - UtlityRecID
   - StoreUID
   - Utility
-  - Responsibility
-  - Vendor Code
-  - Extracting Date
-  - Generation Date
-  - Due Date
-  - Current Due Amount
-  - Total Current Bill Amount
-  - Current Usage
-  - Current Rate
-  notes: Filter Isactive = 1 AND IsDeleted = 0. Bracket-quote columns with spaces.
+  - '[Vendor Code]'
+  - '[Extracting Date]'
+  - '[Generation Date]'
+  - '[Due Date]'
+  - '[Current Due Amount]'
+  - '[Total Current Bill Amount]'
+  - '[Current Usage]'
+  - '[Current Rate]'
+  - IsAutoPay
+  - PenaltyCharges
+  - InvoiceStatus
+  - PaymentStatus
+  - ApprovalStatus
+  - PaymentAmount
+  - PaymentDate
+  - Isactive
+  - IsDeleted
+  - LastupdatedOn
+  notes: ALL amount/usage/rate columns are nvarchar — wrap in TRY_CAST([Col] AS DECIMAL(18,2)). Prefer InvoiceStatus over [Invoice status]. Filter Isactive = 1 AND IsDeleted = 0.
 - object: dbo.vw_SSV2_Requests
   object_type: view
   domain: support_req
   min_role: viewer
   row_count: 0
-  description: Store Support V2 (SSV2) requests/tickets with ProfileID, ticket Token number, DomainID, ActualDomain, StoreID, RequesterUserID, StatusID, StatusComment, SubmittedDate, and LastStatusDate.
+  description: SSV2 helpdesk/support request tickets (ticket Token number, DomainID, StoreID, RequesterUserID, StatusID, StatusComment, SubmittedDate, LastStatusDate).
   key_columns:
   - ProfileID
   - Token
@@ -754,7 +778,7 @@ objects:
   - StatusComment
   - SubmittedDate
   - LastStatusDate
-  notes: Token here is a support ticket number (not an auth secret). Join vw_SSV2_Statuses and vw_SSV2_Stores.
+  notes: Token is a support ticket number (not an auth secret). Join dbo.vw_SSV2_Statuses on StatusID for StatusName (e.g. 'Pending').
 - object: dbo.vw_SSV2_RequestLines
   object_type: view
   domain: support_req
@@ -773,13 +797,13 @@ objects:
   domain: support_req
   min_role: viewer
   row_count: 0
-  description: Lookup view for SSV2 request status names and active flags.
+  description: Lookup view mapping StatusID to human-readable StatusName (e.g., 'Pending') and DomainID.
   key_columns:
   - StatusID
   - StatusName
   - DomainID
   - IsActive
-  notes: Join with vw_SSV2_Requests on StatusID.
+  notes: Filter IsActive = 1.
 - object: dbo.vw_SSV2_SubCategories
   object_type: view
   domain: support_req
@@ -798,14 +822,12 @@ objects:
   domain: support_req
   min_role: viewer
   row_count: 4451
-  description: Customer/store complaint tickets with ticket Token number, TypeID, UserID, MarketID, StoreID, IssueDesc, StatusID, ProcessedBy, and LastUpdatedOn.
+  description: Customer/store complaint tickets (ticket Token, TypeID, UserID, MarketID, StoreID, IssueDesc, StatusID, DomainID, ProcessedBy).
   key_columns:
   - ID
   - Token
   - TypeID
   - UserID
-  - DesID
-  - OnBehalfID
   - MarketID
   - StoreID
   - IssueDesc
@@ -815,13 +837,13 @@ objects:
   - IsActive
   - IsDeleted
   - LastUpdatedOn
-  notes: Token is a complaint ticket number. Filter IsActive = 1 AND IsDeleted = 0.
+  notes: Token is a ticket number. Filter IsActive = 1 AND IsDeleted = 0.
 - object: dbo.HDRequestProfile
   object_type: table
   domain: support_req
   min_role: viewer
   row_count: 811686
-  description: Helpdesk ticket header profiles with ticket Token number, UserID, StoreID, DomainID, StatusID, StatusComment, RespondedByID, actualdomain, ismobile, and LastUpdatedOn.
+  description: Helpdesk request profile records (ticket Token, UserID, StoreID, DomainID, StatusID, StatusComment, RespondedByID).
   key_columns:
   - RecID
   - Token
@@ -834,6 +856,4 @@ objects:
   - IsActive
   - IsDeleted
   - LastUpdatedOn
-  - actualdomain
-  - ismobile
-  notes: Always filter by Token, StoreID, StatusID, or LastUpdatedOn date range.
+  notes: Token is a ticket number. Filter IsActive = 1 AND IsDeleted = 0.

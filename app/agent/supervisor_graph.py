@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 from typing import Any, Literal, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -10,6 +11,8 @@ from app.agent.sop_retriever import SopRetriever
 from app.db.conversation_store import ConversationStore
 from app.db.permissions_store import PermissionsStore
 from app.sql.agent_tool import GuardedSqlPipeline
+from app.sql.freshness import get_freshness_label
+
 
 _CREDENTIAL_RE = re.compile(
     r"\b(password|passwd|pwd|api[_\s-]?key|secret|token|credential|login\s+details|emaint)\b",
@@ -18,8 +21,27 @@ _CREDENTIAL_RE = re.compile(
 _LINK_PROTECT_RE = re.compile(r"(?<!`)\b(dbo\.[A-Za-z0-9_]+|[A-Za-z0-9_]+\.md)\b(?!`)")
 
 
+def _extract_text(raw_content: Any) -> str:
+    """Safely extract plain text from Gemini string or content-block list responses."""
+    if isinstance(raw_content, list):
+        return "\n".join(
+            str(part.get("text", ""))
+            for part in raw_content
+            if isinstance(part, dict) and part.get("type", "text") == "text"
+        ).strip()
+    return str(raw_content or "").strip()
+
+
 def _protect_whatsapp_links(text: str) -> str:
     return _LINK_PROTECT_RE.sub(r"`\1`", text or "")
+
+
+def _fmt_val(v: Any) -> str:
+    if isinstance(v, (float, Decimal)):
+        return f"{v:,.2f}"
+    if isinstance(v, int) and not isinstance(v, bool) and abs(v) >= 1000:
+        return f"{v:,}"
+    return str(v)
 
 
 def _format_sql_error(error: str) -> str:
@@ -48,11 +70,15 @@ def _format_inline_rows(tables: list[str], rows: list[dict[str, Any]], elapsed_m
     header = f"*MobilelinkDB* ({tbl_label}) - *{len(rows)}* row(s) ({elapsed_ms}ms)"
     lines = [header]
     for row in rows[:10]:
-        parts = [f"{k}: {v}" for k, v in row.items() if v is not None]
+        parts = [f"{k}: {_fmt_val(v)}" for k, v in row.items() if v is not None]
         lines.append("• " + " | ".join(parts))
     if len(rows) > 10:
         lines.append(f"_(Showing first 10 of {len(rows)} rows — reply 'send that as CSV' for the full list.)_")
+        freshness = get_freshness_label(tables)
+        if freshness:
+         lines.append(freshness)
     return "\n".join(lines)
+
 
 
 class SupervisorState(TypedDict, total=False):
@@ -118,7 +144,6 @@ class MisSupervisorGraph:
             parts.append(f"QUOTED MESSAGE:\n{quoted_text[:600]}")
         combined_context = "\n\n".join(parts)
 
-        # Hard security gate before routing
         if _CREDENTIAL_RE.search(user_text):
             return {
                 "user_role": user_role,
@@ -202,7 +227,7 @@ class MisSupervisorGraph:
                 HumanMessage(content=f"SOP EXCERPTS:\n{context}\n\nQUESTION: {user_text}"),
             ]
         )
-        reply = _protect_whatsapp_links(str(getattr(ai_msg, "content", "")).strip())
+        reply = _protect_whatsapp_links(_extract_text(getattr(ai_msg, "content", "")))
         return {
             "worker_name": "sop_worker",
             "mode": "chat",
@@ -228,7 +253,7 @@ class MisSupervisorGraph:
         return {
             "worker_name": "chat_worker",
             "mode": "chat",
-            "text": _protect_whatsapp_links(str(getattr(ai_msg, "content", "")).strip()),
+            "text": _protect_whatsapp_links(_extract_text(getattr(ai_msg, "content", ""))),
         }
 
     async def run(
