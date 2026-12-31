@@ -18,10 +18,14 @@ class ConversationStore:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=10.0)
+        conn.execute("PRAGMA busy_timeout=5000;")
+        return conn
 
     def _init_schema(self) -> None:
         with closing(self._connect()) as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA synchronous=NORMAL;")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS conversation_state (
@@ -50,11 +54,6 @@ class ConversationStore:
     def get_recent(self, sender_id: str, limit: int = MAX_TURNS_PER_SENDER) -> list[dict[str, str]]:
         cutoff = time.time() - self.ttl_seconds
         with closing(self._connect()) as conn:
-            # Prune expired rows for this sender opportunistically
-            conn.execute(
-                "DELETE FROM conversation_state WHERE sender_id = ? AND created_at < ?",
-                (sender_id, cutoff),
-            )
             rows = conn.execute(
                 """
                 SELECT role, content
@@ -65,7 +64,23 @@ class ConversationStore:
                 """,
                 (sender_id, cutoff, limit),
             ).fetchall()
-            conn.commit()
+
+            # Only grab a write lock to prune when expired rows actually exist
+            has_expired = conn.execute(
+                "SELECT 1 FROM conversation_state WHERE sender_id = ? AND created_at < ? LIMIT 1",
+                (sender_id, cutoff),
+            ).fetchone()
+            if has_expired:
+                try:
+                    conn.execute(
+                        "DELETE FROM conversation_state WHERE sender_id = ? AND created_at < ?",
+                        (sender_id, cutoff),
+                    )
+                    conn.commit()
+                except sqlite3.OperationalError:
+                    # Skip opportunistic prune if another writer is active
+                    pass
+
         rows.reverse()
         return [{"role": r[0], "content": r[1]} for r in rows]
 

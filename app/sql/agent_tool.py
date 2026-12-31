@@ -26,6 +26,7 @@ STRICT RULES:
 7. Prefer concise aggregations (COUNT, GROUP BY, SUM) for summary/count questions, or SELECT TOP 50 for row listings.
 8. Never guess column names not present in the provided schema.
 9. If the provided schema does NOT contain a table or column that directly represents the user's requested metric (for example, do NOT substitute vendor rebates in VRR for employee commissions), DO NOT guess or substitute an unrelated table. Output ONLY: CANNOT_ANSWER: <short reason>
+10. If the user input includes a QUOTED MESSAGE: or RECENT CONVERSATION: block, resolve short follow-up questions (such as "in dollar amount?", "by region?", "top 5?", or "for that product") using the table, SKU, product name, region, or entity mentioned in that context—do NOT reject them as incomplete or vague. If the referenced table truly lacks the requested column (for example, sales revenue vs. cost), state the specific table and missing column in CANNOT_ANSWER:.
 """
 
 
@@ -115,7 +116,11 @@ class GuardedSqlPipeline:
             )
             candidate_sql = _extract_sql(getattr(ai_msg, "content", ""))
             if candidate_sql.upper().startswith("CANNOT_ANSWER"):
-                reason = candidate_sql.split(":", 1)[1].strip() if ":" in candidate_sql else candidate_sql
+                reason = (
+                    candidate_sql.split(":", 1)[1].strip()
+                    if ":" in candidate_sql
+                    else candidate_sql
+                )
                 return SqlQueryOutcome(
                     ok=False,
                     question=question,

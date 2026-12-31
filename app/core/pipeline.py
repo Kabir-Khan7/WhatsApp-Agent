@@ -4,7 +4,9 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
+
 from sqlalchemy import and_, select
+
 from app.agent.controller import LangChainController
 from app.config import get_settings
 from app.core.rbac import check_permission
@@ -108,6 +110,7 @@ class QueryPipeline:
         sender_id: str,
         raw_text: str,
         clean_text: str,
+        quoted_text: str = "",
     ) -> PipelineOutput:
         started = time.perf_counter()
         cfg = get_settings()
@@ -122,7 +125,6 @@ class QueryPipeline:
         output = PipelineOutput(mode="error", text="Unexpected error while processing your request.")
 
         try:
-            # 1. Fast deterministic path when user replies with a number (e.g., "1", "3")
             stripped = clean_text.strip()
             if stripped.isdigit():
                 pending = await _find_active_clarification(group_id, sender_id)
@@ -164,10 +166,12 @@ class QueryPipeline:
                             )
                             return output
 
-            # 2. Otherwise delegate orchestration to the LangChain control layer
-            ctrl_res = await self.controller.run(sender_id=sender_id, user_text=clean_text)
+            ctrl_res = await self.controller.run(
+                sender_id=sender_id,
+                user_text=clean_text,
+                quoted_text=quoted_text,
+            )
 
-            # Save TTL state if the controller requested a numbered clarification
             if ctrl_res.trace.missing_clarification:
                 ep, missing_param, partial, opts = ctrl_res.trace.missing_clarification
                 intent = ep.name

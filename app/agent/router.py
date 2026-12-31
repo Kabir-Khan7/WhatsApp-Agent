@@ -23,7 +23,7 @@ class RouteDecision(BaseModel):
             "Use ['stores'] for store directory counts, timings, timezone, region, market, tier, HIT status, or store leadership (SD/RSM/SSM/SEM/HRM). "
             "Use ['employees'] for individual people, staff lists, emails, EmployeeID, SystemID, roles, or hire dates. "
             "Use both ['stores', 'employees'] only for compound questions asking about BOTH. "
-            "Use ['sql'] for MobilelinkDB analytics/reports NOT covered by stores/employees: sales/PDR/MTDPDR/YTDPDR, GP/gross profit, VRR/rebates/chargebacks, KPIs/activations/NPS, inventory/IMEI/SKU/accessory counts/product pricing, utility bills, actual/budget/schedule hours/overtime/attendance/time corrections, SSV2 tickets/complaints/helpdesk requests, or commissions. "
+            "Use ['sql'] for MobilelinkDB analytics/reports (and follow-ups to previous MobilelinkDB results): sales/PDR/MTDPDR/YTDPDR, GP/gross profit, VRR/rebates/chargebacks, KPIs/activations/NPS, inventory/IMEI/SKU/accessory counts/product pricing, utility bills, actual/budget/schedule hours/overtime/attendance/time corrections, SSV2 tickets/complaints/helpdesk requests, or commissions. "
             "Use ['sops'] for how-to questions, policies, CSV export instructions, what reports this bot supports, or SSV2 process questions. "
             "Use ['chat'] for pure greetings/thanks with no data or how-to question. "
             "Use ['out_of_scope'] for IT help, WiFi, printer fixes, or unrelated questions."
@@ -32,9 +32,14 @@ class RouteDecision(BaseModel):
     reason: str = Field(description="Short 1-sentence reason for the routing decision.")
 
 
-async def route_query(user_text: str) -> RouteDecision:
-    """Classify the user's message so the controller only binds relevant tools."""
+async def route_query(user_text: str, context_hint: str = "") -> RouteDecision:
+    """Classify the user's message using optional quoted/recent chat context."""
     llm = build_chat_model().with_structured_output(RouteDecision)
+    human_content = (
+        f"CONTEXT (quoted message / recent turns):\n{context_hint}\n\nUSER MESSAGE:\n{user_text}"
+        if context_hint
+        else user_text
+    )
     decision = await llm.ainvoke(
         [
             SystemMessage(
@@ -47,15 +52,15 @@ async def route_query(user_text: str) -> RouteDecision:
                     "- 'sql': MobilelinkDB database reports & analytics NOT covered by stores/employees (GP/gross profit, PDR/sales, "
                     "VRR/rebates/chargebacks, KPIs/activations/NPS, inventory/IMEI/SKU/accessory count/pricing, utility billing, "
                     "store actual/budget/schedule hours, overtime/attendance/time corrections, SSV2/complaints/helpdesk tickets, commissions, "
-                    "or active store counts grouped by region/market from SQL).\n"
-                    "- 'sops': how-to guides, department policies, CSV export instructions, what this bot can do, or SSV2 submission/tracking rules.\n"
+                    "active store counts grouped by region/market from SQL, or follow-ups to a quoted MobilelinkDB answer).\n"
+                    "- 'sops': how-to guides, department policies, what this bot can do, or SSV2 submission/tracking rules.\n"
                     "- 'chat': greetings or casual messages with no MIS data request (hello, salam, thanks).\n"
                     "- 'out_of_scope': IT fixes, WiFi/hardware help, or unrelated non-MIS questions.\n"
                     "If a message has a greeting PLUS a data question (e.g. 'Salam, how many stores in ETZ?'), "
                     "route to the data domain (['stores']), NOT ['chat']."
                 )
             ),
-            HumanMessage(content=user_text),
+            HumanMessage(content=human_content),
         ]
     )
     logger.info("router -> domains=%s reason=%s", decision.domains, decision.reason)

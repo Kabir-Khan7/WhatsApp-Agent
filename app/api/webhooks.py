@@ -1,7 +1,9 @@
 import asyncio
 import logging
 from typing import Any
+
 from fastapi import APIRouter, BackgroundTasks, Request
+
 from app.adapters.waha import WahaClient
 from app.config import get_settings
 from app.core.gates import MessageDeduplicator, evaluate_message, extract_sender_id
@@ -24,6 +26,7 @@ pipeline = QueryPipeline()
 # Per-group trigger mode: "mention" (default) or "all" (every text message)
 group_modes: dict[str, str] = {}
 
+
 async def _send_safe_reply(group_id: str, text: str, reply_to: str) -> None:
     try:
         await waha_client.send_text_reply(group_id, text, reply_to=reply_to)
@@ -38,6 +41,7 @@ async def _run_pipeline_and_reply(
     sender_id: str,
     raw_text: str,
     clean_text: str,
+    quoted_text: str = "",
 ) -> None:
     cfg = get_settings()
     ack_sent = False
@@ -56,6 +60,7 @@ async def _run_pipeline_and_reply(
             sender_id=sender_id,
             raw_text=raw_text,
             clean_text=clean_text,
+            quoted_text=quoted_text,
         )
     finally:
         ack_task.cancel()
@@ -99,6 +104,16 @@ async def receive_waha_webhook(
     sender_id = extract_sender_id(data)
     raw_text = str(data.get("body") or "").strip()
 
+    reply_to_obj = data.get("replyTo") if isinstance(data.get("replyTo"), dict) else {}
+    quoted_msg_obj = (
+        (data.get("_data") or {}).get("quotedMsg")
+        if isinstance(data.get("_data"), dict)
+        else {}
+    ) or {}
+    quoted_text = str(
+        reply_to_obj.get("body") or quoted_msg_obj.get("body") or ""
+    ).strip()
+
     # 1. Persistent dedup across restarts
     if event == "message" and message_id:
         async with AsyncSessionLocal() as db:
@@ -109,7 +124,6 @@ async def receive_waha_webhook(
 
     # 2. Check current group trigger mode & admin switch commands
     current_mode = group_modes.get(group_id, "mention")
-    is_followup_choice = False
     result = evaluate_message(
         event=event,
         data=data,
@@ -125,7 +139,7 @@ async def receive_waha_webhook(
             background_tasks.add_task(
                 _send_safe_reply,
                 group_id,
-                "Active mode ON — I'll now respond to every text message in this group (no @mention needed). Send `@bot /mode mention` to switch back.",
+                "Active mode ON - I'll now respond to every text message in this group (no @mention needed). Send `@bot /mode mention` to switch back.",
                 message_id,
             )
             return {"status": "mode_all"}
@@ -134,7 +148,7 @@ async def receive_waha_webhook(
             background_tasks.add_task(
                 _send_safe_reply,
                 group_id,
-                "Mention-only mode ON — tag me whenever you need me.",
+                "Mention-only mode ON - tag me whenever you need me.",
                 message_id,
             )
             return {"status": "mode_mention"}
@@ -158,7 +172,6 @@ async def receive_waha_webhook(
         and raw_text
     ):
         if raw_text.isdigit() and await _find_active_clarification(group_id, sender_id):
-            is_followup_choice = True
             clean_text = raw_text
             accepted = True
             reason = "clarification_reply"
@@ -178,7 +191,6 @@ async def receive_waha_webhook(
         reason = result.reason
         reply_notice = result.reply_notice
         clean_text = result.clean_text
-
 
     # 3. Rate limit accepted queries
     if accepted:
@@ -210,6 +222,7 @@ async def receive_waha_webhook(
             sender_id=sender_id,
             raw_text=raw_text,
             clean_text=clean_text,
+            quoted_text=quoted_text,
         )
         return {"status": "queued"}
 
