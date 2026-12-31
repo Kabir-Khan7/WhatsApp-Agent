@@ -15,7 +15,7 @@ objects:
   domain: stores
   min_role: viewer
   row_count: 731
-  description: Master store directory with store name, StoreUID, MarketID, TierID, active/deleted flags, and Cricket market IDs.
+  description: 'Master store directory with store name, StoreUID, MarketID, TierID, active/deleted flags, and Cricket market IDs. Common phrases: active stores, store count, open stores, how many stores, regions, store list, locations, top regions.'
   key_columns:
   - StoreID
   - Store
@@ -34,7 +34,7 @@ objects:
   domain: stores
   min_role: viewer
   row_count: 197
-  description: Master list of markets mapping MarketID to Market name, MarketCode, RegionID, and test-market flag.
+  description: 'Master list of markets mapping MarketID to Market name, MarketCode, RegionID, and test-market flag. Common phrases: markets, market list, test markets, active markets, market codes, region mapping.'
   key_columns:
   - MarketID
   - Market
@@ -50,7 +50,7 @@ objects:
   domain: stores
   min_role: viewer
   row_count: 72
-  description: Master list of regions mapping RegionID to Region name and AreaID.
+  description: 'Master list of regions mapping RegionID to Region name and AreaID. Common phrases: regions, regional breakdown, area list, store count by region.'
   key_columns:
   - RegionID
   - Region
@@ -91,7 +91,7 @@ objects:
   domain: users_hr
   min_role: viewer
   row_count: 0
-  description: Safe pre-joined employee and user profile view showing UserID, UserName, Role, RoleDesc, Store, StoreUID, Market, MarketCode, Region, and Area. No passwords.
+  description: 'Safe pre-joined employee and user profile view showing UserID, UserName, Role, RoleDesc, Store, StoreUID, Market, MarketCode, Region, and Area. No passwords. Common phrases: employees, staff, headcount, who works at store, employee role, manager, org chart, user profile.'
   key_columns:
   - UserID
   - UserName
@@ -178,7 +178,7 @@ objects:
   domain: hours
   min_role: viewer
   row_count: 2989855
-  description: Actual worked store employee hours (Regular, OT, Other, PayPeriod, MissedPunches).
+  description: 'Actual worked store employee hours (Regular, OT, Other, PayPeriod, MissedPunches). Common phrases: store actual hours, actual worked hours, hours worked, regular hours, overtime hours, labor hours, missed punches.'
   key_columns:
   - RecID
   - BudgetCalendarID
@@ -198,7 +198,7 @@ objects:
   domain: hours
   min_role: viewer
   row_count: 166208
-  description: Store budgeted hours by BudgetCalendarID and StoreID (BudgetHr).
+  description: 'Store budgeted hours by BudgetCalendarID and StoreID (BudgetHr). Common phrases: budget hours, store budget hours, labor budget, allowed hours, budgeted labor.'
   key_columns:
   - RecID
   - BudgetCalendarID
@@ -213,7 +213,7 @@ objects:
   domain: hours
   min_role: viewer
   row_count: 1720867
-  description: Store scheduled employee hours by StoreID, EmpID, BudgetCalendarID, and PayPeriod.
+  description: 'Store scheduled employee hours by StoreID, EmpID, BudgetCalendarID, and PayPeriod. Common phrases: scheduled hours, store schedule, shift hours, planned hours.'
   key_columns:
   - RecID
   - BudgetCalendarID
@@ -230,7 +230,7 @@ objects:
   domain: hours
   min_role: lead
   row_count: 101232
-  description: RESTRICTED (lead/admin) time correction/punch edit requests (CheckIn, CheckOut, TotalHours, Date, StatusID, StoreID, TM/TC/HR comments).
+  description: 'RESTRICTED (lead/admin) time correction/punch edit requests (CheckIn, CheckOut, TotalHours, Date, StatusID, StoreID, TM/TC/HR comments). Common phrases: time correction, punch edit, missed clock in, clock out correction, timecard change.'
   key_columns:
   - RecID
   - UserID
@@ -255,7 +255,7 @@ objects:
   domain: hours
   min_role: lead
   row_count: 15124
-  description: RESTRICTED (lead/admin) employee overtime requests (StartDate, EndDate, TotalHours, WeeklyBudgetHours, Reason).
+  description: 'RESTRICTED (lead/admin) employee overtime requests (StartDate, EndDate, TotalHours, WeeklyBudgetHours, Reason). Common phrases: overtime request, OT request, pending overtime, extra hours approval.'
   key_columns:
   - RecID
   - ProfileID
@@ -276,7 +276,7 @@ objects:
   domain: sales_gp_kpi
   min_role: viewer
   row_count: 38205
-  description: Gross Profit (GP) and activation scorecard by store, Area, Region, Market, VP/AVP/SD/TM, and employee (GA/OPPS goals vs achieved, Accessories/SIMS/FEES GP, Spiff, BreakEven).
+  description: 'Gross Profit (GP) and activation scorecard by store, Area, Region, Market, VP/AVP/SD/TM, and employee (GA/OPPS goals vs achieved, Accessories/SIMS/FEES GP, Spiff, BreakEven). Common phrases: gross profit, GP, GP goal, spiff, activations achieved, GA goal, break even, margin by region.'
   key_columns:
   - RecID
   - '[RQ4 Full Name]'
@@ -398,7 +398,7 @@ objects:
   domain: sales_gp_kpi
   min_role: viewer
   row_count: 20241
-  description: 'Daily Product Detail Report (sales transactions by store, employee, customer, SKU, category, quantity, cost, selling price, discounts, net sales revenue in dollars, and net profit). Sample SKUs: DEFBYOD (BYOD Device), CAFEE (Customer Assistance Fee).'
+  description: 'Daily Product Detail Report (sales transactions by store, employee, customer, SKU, category, quantity, cost, selling price, discounts, net sales revenue in dollars, and net profit). Sample SKUs: DEFBYOD (BYOD Device), CAFEE (Customer Assistance Fee). Common phrases: daily sales, sales report, product detail, invoice sales, transactions by day, daily revenue.'
   key_columns:
   - RecID
   - '[Invoice #]'
@@ -441,7 +441,7 @@ objects:
   domain: sales_gp_kpi
   min_role: viewer
   row_count: 216905
-  description: 'Month-to-Date Product Detail Report (MTD sales transactions by SKU, product name, store, quantity, cost, selling price, net sales dollar revenue, net profit, and MDR Amount). Sample SKU: CAFEE (Customer Assistance Fee, Net Sales=5, Total Cost=4.5, Net Profit=0.5).'
+  description: 'Month-to-Date Product Detail Report (MTD sales transactions by SKU, product name, store, quantity, cost, selling price, net sales dollar revenue, net profit, and MDR Amount). Sample SKU: CAFEE (Customer Assistance Fee, Net Sales=5, Total Cost=4.5, Net Profit=0.5). Common phrases: month to date sales, MTD sales, product sales, top selling product, highest sales, revenue, dollar amount, net sales, profit, CAFEE, customer assistance fee, phones sold, accessories sold.'
   key_columns:
   - RecID
   - '[Invoice #]'
@@ -477,13 +477,13 @@ objects:
   - LastupdatedOn
   - RepTime
   - '[MDR Amount]'
-  notes: Preferred table for MTD product sales in units OR dollar amount. Use [Net Sales] for revenue/dollar sales, [Selling Price] for sale price, [Net Profit] for profit, [Total Cost] for cost. ALL numeric/money columns are nvarchar — ALWAYS use TRY_CAST([Col] AS DECIMAL(18,2)). Filter Isactive = 1 AND IsDeleted = 0.
+  notes: 'Preferred table for MTD product sales in units OR dollar amount. Use [Net Sales] for revenue/dollar sales, [Selling Price] for sale price, [Net Profit] for profit. ALL numeric/money columns are nvarchar — ALWAYS use TRY_CAST([Col] AS DECIMAL(18,2)). Filter Isactive = 1 AND IsDeleted = 0. CATEGORY RULE: Physical products are ''Stocked - Phone - DEVICE'' and ''>> Cellular Accessories >>''. Exclude Category LIKE ''Non-Revenue%'' AND Category NOT LIKE ''%COUPON%'' AND Category NOT LIKE ''%Other Fees%'' AND Category NOT LIKE ''%Bill Pay%'' when asked strictly for physical product sales.'
 - object: dbo.YTDPDR
   object_type: table
   domain: sales_gp_kpi
   min_role: lead
   row_count: 671291
-  description: 'Year-to-Date Product Detail Report (YTD sales transactions with quantity, cost, selling price, net sales dollar revenue, net profit, and InputDate). Sample SKU: MPD65L (Net Sales=14.99).'
+  description: 'Year-to-Date Product Detail Report (YTD sales transactions with quantity, cost, selling price, net sales dollar revenue, net profit, and InputDate). Sample SKU: MPD65L (Net Sales=14.99). Common phrases: year to date sales, YTD sales, annual sales, yearly revenue, total sales this year.'
   key_columns:
   - RecID
   - '[Invoice #]'
@@ -559,7 +559,7 @@ objects:
   domain: sales_gp_kpi
   min_role: viewer
   row_count: 39896
-  description: 'Month-to-Date Vendor Rebate Report (56 cols: MTD rebates, chargebacks, collected, balance, rate plans, Cricket Protect, SOC codes). Sample SKU: PRTLW (Cricket Protect, Rate Plan=60UNLPP1).'
+  description: 'Month-to-Date Vendor Rebate Report (56 cols: MTD rebates, chargebacks, collected, balance, rate plans, Cricket Protect, SOC codes). Sample SKU: PRTLW (Cricket Protect, Rate Plan=60UNLPP1). Common phrases: MTD rebates, vendor rebates, chargebacks, carrier rebate, rebate balance, collected rebate.'
   key_columns:
   - RecID
   - '[Invoice #]'
@@ -601,7 +601,7 @@ objects:
   domain: sales_gp_kpi
   min_role: lead
   row_count: 90234
-  description: 'RESTRICTED (lead/admin only) employee commission EAV table storing per-user report period rows (UserID, ReportID, AttributeID, Data period label, Achieved value, Commission amount, ReptimeFrom). Sample period: ''1-31 Aug 2023''.'
+  description: 'RESTRICTED (lead/admin only) employee commission EAV table storing per-user report period rows (UserID, ReportID, AttributeID, Data period label, Achieved value, Commission amount, ReptimeFrom). Sample period: ''1-31 Aug 2023''. Common phrases: commission, commissions, commission payout, employee commission, top earners commission, bonus payout.'
   key_columns:
   - RecID
   - UserID
@@ -616,7 +616,7 @@ objects:
   - IsActive
   - IsDeleted
   - LastUpdatedOn
-  notes: EAV structure (NOT wide columns). Commission and Achieved are nvarchar and may be NULL — ALWAYS filter IsActive = 1 AND IsDeleted = 0 AND TRY_CAST(Commission AS DECIMAL(18,2)) IS NOT NULL. Join dbo.VW_UserProfile on UserID only with care (UserID is bigint here vs nvarchar in VW_UserProfile).
+  notes: 'RESTRICTED (lead/admin only) EAV table (NOT wide columns). Commission and Achieved are nvarchar — ALWAYS filter: IsActive = 1 AND IsDeleted = 0 AND UserID > 0 AND TRY_CAST(Commission AS DECIMAL(18,2)) > 0. Do NOT filter by GETDATE() unless the user specifies a date/period (use MAX/grouped periods). If joining dbo.VW_UserProfile, cast UserID: CAST(c.UserID AS NVARCHAR(50)) = p.UserID.'
 - object: dbo.PersonalCommissions
   object_type: table
   domain: sales_gp_kpi
@@ -642,7 +642,7 @@ objects:
   domain: inventory
   min_role: viewer
   row_count: 245736
-  description: 'Daily store inventory snapshot (27 cols: SKU, Product Name, IMEI1, IMEI2, ICCID, Quantity, Catalog Cost, AR Cost, Total Cost, Inventory Status, Vendor, UPC, Category, For Sale, EOL). Sample SKU: DEMK4131 (Inventory Status=''ON_ORDER'').'
+  description: 'Daily store inventory snapshot (27 cols: SKU, Product Name, IMEI1, IMEI2, ICCID, Quantity, Catalog Cost, AR Cost, Total Cost, Inventory Status, Vendor, UPC, Category, For Sale, EOL). Sample SKU: DEMK4131 (Inventory Status=''ON_ORDER''). Common phrases: inventory listing, store inventory, stock on hand, on order stock, available devices, IMEI lookup, SKU stock, out of stock, phones in store.'
   key_columns:
   - RecID
   - UID
@@ -675,7 +675,7 @@ objects:
   domain: inventory
   min_role: viewer
   row_count: 238222
-  description: 'Store accessory physical count & variance sheets (45 cols: CountSheet, Market, Location, UID, ProductSKU, BarCode, Count, InStock, Variance, VarianceType, Status, Units, Total). Sample Status=''RUNNING'', VarianceType=''Variance''.'
+  description: 'Store accessory physical count & variance sheets (45 cols: CountSheet, Market, Location, UID, ProductSKU, BarCode, Count, InStock, Variance, VarianceType, Status, Units, Total). Sample Status=''RUNNING'', VarianceType=''Variance''. Common phrases: accessory count, physical count, stock variance, missing accessories, count sheet, accessory audit.'
   key_columns:
   - ID
   - CountSheet
@@ -724,7 +724,7 @@ objects:
   domain: inventory
   min_role: viewer
   row_count: 5553
-  description: 'SKU pricing lookup table (4 cols: RowLabels, SKU, AR_Cost, Selling_Price).'
+  description: 'SKU pricing lookup table (4 cols: RowLabels, SKU, AR_Cost, Selling_Price). Common phrases: product price, selling price, AR cost, SKU cost, how much does SKU cost, price check.'
   key_columns:
   - RowLabels
   - SKU
@@ -736,7 +736,7 @@ objects:
   domain: billing_pay
   min_role: viewer
   row_count: 71975
-  description: 'Store utility billing & payment log (48 cols: StoreUID, Utility, Vendor Code, Due Date, Current Due Amount, Total Current Bill Amount, Current Usage, Current Rate, IsAutoPay, PenaltyCharges, PaymentStatus, ApprovalStatus, PaymentAmount, PaymentDate).'
+  description: 'Store utility billing & payment log (48 cols: StoreUID, Utility, Vendor Code, Due Date, Current Due Amount, Total Current Bill Amount, Current Usage, Current Rate, IsAutoPay, PenaltyCharges, PaymentStatus, ApprovalStatus, PaymentAmount, PaymentDate). Common phrases: utilities bill, utility bills, electricity bill, electric bill, water bill, gas bill, due amount, unpaid bills, bill due date.'
   key_columns:
   - RecID
   - UtlityRecID
@@ -766,7 +766,7 @@ objects:
   domain: support_req
   min_role: viewer
   row_count: 0
-  description: SSV2 helpdesk/support request tickets (ticket Token number, DomainID, StoreID, RequesterUserID, StatusID, StatusComment, SubmittedDate, LastStatusDate).
+  description: 'SSV2 helpdesk/support request tickets (ticket Token number, DomainID, StoreID, RequesterUserID, StatusID, StatusComment, SubmittedDate, LastStatusDate). Common phrases: support tickets, SSV2 requests, open requests, ticket status, status breakdown, helpdesk queue, pending tickets.'
   key_columns:
   - ProfileID
   - Token
@@ -797,7 +797,7 @@ objects:
   domain: support_req
   min_role: viewer
   row_count: 0
-  description: Lookup view mapping StatusID to human-readable StatusName (e.g., 'Pending') and DomainID.
+  description: 'Lookup view mapping StatusID to human-readable StatusName (e.g., ''Pending'') and DomainID. Common phrases: ticket status names, status list, open vs closed status, approved declined status.'
   key_columns:
   - StatusID
   - StatusName
@@ -822,7 +822,7 @@ objects:
   domain: support_req
   min_role: viewer
   row_count: 4451
-  description: Customer/store complaint tickets (ticket Token, TypeID, UserID, MarketID, StoreID, IssueDesc, StatusID, DomainID, ProcessedBy).
+  description: 'Customer/store complaint tickets (ticket Token, TypeID, UserID, MarketID, StoreID, IssueDesc, StatusID, DomainID, ProcessedBy). Common phrases: complaints, customer complaints, store issue, reported issue, complaint status.'
   key_columns:
   - ID
   - Token

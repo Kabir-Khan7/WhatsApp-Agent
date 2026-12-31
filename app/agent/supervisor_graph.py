@@ -5,6 +5,7 @@ from typing import Any, Literal, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
 
+from app.agent.clarifier import ClarificationStore, detect_ambiguity
 from app.agent.llm_factory import build_chat_model
 from app.agent.router import route_query
 from app.agent.sop_retriever import SopRetriever
@@ -12,7 +13,6 @@ from app.db.conversation_store import ConversationStore
 from app.db.permissions_store import PermissionsStore
 from app.sql.agent_tool import GuardedSqlPipeline
 from app.sql.freshness import get_freshness_label
-
 
 _CREDENTIAL_RE = re.compile(
     r"\b(password|passwd|pwd|api[_\s-]?key|secret|token|credential|login\s+details|emaint)\b",
@@ -22,7 +22,6 @@ _LINK_PROTECT_RE = re.compile(r"(?<!`)\b(dbo\.[A-Za-z0-9_]+|[A-Za-z0-9_]+\.md)\b
 
 
 def _extract_text(raw_content: Any) -> str:
-    """Safely extract plain text from Gemini string or content-block list responses."""
     if isinstance(raw_content, list):
         return "\n".join(
             str(part.get("text", ""))
@@ -55,7 +54,7 @@ def _format_sql_error(error: str) -> str:
     if any(k in low for k in ("too vague", "incomplete", "without specifying", "lacks context")):
         return _protect_whatsapp_links(
             f"I need a bit more detail to run that query: {err}\n"
-            "Try naming the metric, table, or quoting the previous message you're asking about."
+            "Try naming the metric, period (MTD/YTD/daily), or quoting the previous message."
         )
     return _protect_whatsapp_links(
         f"I couldn't answer that from the approved database columns yet: {err}\n"
@@ -74,11 +73,10 @@ def _format_inline_rows(tables: list[str], rows: list[dict[str, Any]], elapsed_m
         lines.append("• " + " | ".join(parts))
     if len(rows) > 10:
         lines.append(f"_(Showing first 10 of {len(rows)} rows — reply 'send that as CSV' for the full list.)_")
-        freshness = get_freshness_label(tables)
-        if freshness:
-         lines.append(freshness)
+    freshness = get_freshness_label(tables)
+    if freshness:
+        lines.append(freshness)
     return "\n".join(lines)
-
 
 
 class SupervisorState(TypedDict, total=False):
@@ -98,11 +96,12 @@ class SupervisorState(TypedDict, total=False):
 
 
 class MisSupervisorGraph:
-    """Flat 2-level LangGraph supervisor: supervisor -> domain worker -> END."""
+    """Flat 2-level LangGraph supervisor with smart 1/2/3 clarification & freshness stamps."""
 
     def __init__(self) -> None:
         self.perms = PermissionsStore()
         self.conv_store = ConversationStore()
+        self.clarifier = ClarificationStore()
         self.sql_pipeline = GuardedSqlPipeline(max_rows=200, max_retries=1)
         self.sop_retriever = SopRetriever()
         self.graph = self._build_graph()
@@ -131,23 +130,15 @@ class MisSupervisorGraph:
 
     async def _supervisor_node(self, state: SupervisorState) -> dict[str, Any]:
         sender_id = state.get("sender_id", "")
-        user_text = (state.get("user_text") or "").strip()
+        raw_text = (state.get("user_text") or "").strip()
         quoted_text = (state.get("quoted_text") or "").strip()
-
         user_role = self.perms.get_role(sender_id)
-        history_ctx = self.conv_store.format_context(sender_id)
 
-        parts: list[str] = []
-        if history_ctx:
-            parts.append(f"RECENT CONVERSATION:\n{history_ctx}")
-        if quoted_text:
-            parts.append(f"QUOTED MESSAGE:\n{quoted_text[:600]}")
-        combined_context = "\n\n".join(parts)
-
-        if _CREDENTIAL_RE.search(user_text):
+        # 1. Hard security gate before anything else
+        if _CREDENTIAL_RE.search(raw_text):
             return {
                 "user_role": user_role,
-                "combined_context": combined_context,
+                "user_text": raw_text,
                 "domains": ["chat"],
                 "route_reason": "credential_refusal",
                 "mode": "chat",
@@ -157,16 +148,50 @@ class MisSupervisorGraph:
                 ),
             }
 
-        decision = await route_query(user_text, context_hint=combined_context)
+        # 2. Fast deterministic resolution when user replies "1", "2", "3", "4"
+        resolved = self.clarifier.pop_choice(sender_id, raw_text)
+        if resolved:
+            return {
+                "user_role": user_role,
+                "user_text": resolved,
+                "combined_context": "",
+                "domains": ["sql"],
+                "route_reason": "clarification_resolved",
+            }
+
+        # 3. Check if natural-language query is ambiguous on table / metric / period / category
+        if not quoted_text:
+            prompt = detect_ambiguity(raw_text)
+            if prompt:
+                self.clarifier.save(sender_id, prompt.options)
+                return {
+                    "user_role": user_role,
+                    "user_text": raw_text,
+                    "domains": ["chat"],
+                    "route_reason": "clarify",
+                    "mode": "clarify",
+                    "text": prompt.render(),
+                }
+
+        history_ctx = self.conv_store.format_context(sender_id)
+        parts: list[str] = []
+        if history_ctx:
+            parts.append(f"RECENT CONVERSATION:\n{history_ctx}")
+        if quoted_text:
+            parts.append(f"QUOTED MESSAGE:\n{quoted_text[:600]}")
+        combined_context = "\n\n".join(parts)
+
+        decision = await route_query(raw_text, context_hint=combined_context)
         return {
             "user_role": user_role,
+            "user_text": raw_text,
             "combined_context": combined_context,
             "domains": list(decision.domains or ["chat"]),
             "route_reason": decision.reason,
         }
 
     def _pick_worker(self, state: SupervisorState) -> Literal["sql_worker", "sop_worker", "chat_worker"]:
-        if state.get("route_reason") == "credential_refusal":
+        if state.get("route_reason") in ("credential_refusal", "clarify"):
             return "chat_worker"
         domains = set(state.get("domains") or [])
         if "sql" in domains:
@@ -235,7 +260,7 @@ class MisSupervisorGraph:
         }
 
     async def _chat_worker(self, state: SupervisorState) -> dict[str, Any]:
-        if state.get("route_reason") == "credential_refusal":
+        if state.get("route_reason") in ("credential_refusal", "clarify"):
             return {"worker_name": "chat_worker"}
         user_text = state.get("user_text", "")
         llm = build_chat_model()
